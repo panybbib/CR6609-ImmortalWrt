@@ -3,6 +3,7 @@ set -Eeuo pipefail
 
 UPSTREAM_URL="https://github.com/immortalwrt/immortalwrt.git"
 REPO_ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
+REPO_ROOT="$(cd "$REPO_ROOT" && pwd -P)"
 UPSTREAM_TAG="$(sed -n 's/^UPSTREAM_TAG=//p' "$REPO_ROOT/SOURCE.lock")"
 SOURCE_COMMIT="$(sed -n 's/^UPSTREAM_COMMIT=//p' "$REPO_ROOT/SOURCE.lock")"
 UPSTREAM_REF="refs/tags/upstream-${UPSTREAM_TAG}"
@@ -12,6 +13,9 @@ if [[ -z "$UPSTREAM_TAG" || -z "$SOURCE_COMMIT" ]]; then
 fi
 BUILD_ROOT="${BUILD_ROOT:-${RUNNER_TEMP:-/tmp}/cr6609-immortalwrt-24.10.7}"
 JOBS="${JOBS:-$(nproc)}"
+
+# Normalize ../ segments and symlinks before checking that the worktree is external.
+BUILD_ROOT="$(realpath -m "$BUILD_ROOT")"
 
 if [[ "$BUILD_ROOT" == "$REPO_ROOT" || "$BUILD_ROOT" == "$REPO_ROOT/"* ]]; then
   echo "BUILD_ROOT must be outside the configuration repository/worktree: $BUILD_ROOT" >&2
