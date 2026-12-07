@@ -1,0 +1,18 @@
+#!/bin/sh
+# CR6609 first-boot defaults for ImmortalWrt 24.10.7.
+# scripts/build-cr6609.sh sets this file executable before image creation.
+
+uci -q set network.lan.ipaddr='192.168.10.1'
+uci -q set network.lan.netmask='255.255.255.0'
+
+# Make the web terminal available on all interfaces.
+uci -q delete ttyd.@ttyd[0].interface
+
+# An empty Dropbear Interface value means no interface restriction.
+uci -q set dropbear.@dropbear[0].Interface=''
+
+uci commit network
+uci commit ttyd
+uci commit dropbear
+
+exit 0
