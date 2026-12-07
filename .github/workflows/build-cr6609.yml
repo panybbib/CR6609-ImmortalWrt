@@ -1,6 +1,9 @@
 name: Build Xiaomi Mi Router CR6609 (ImmortalWrt 24.10.7)
 
 on:
+  push:
+    branches:
+      - fix/fullcone-masq-dest-exclusions
   workflow_dispatch:
     inputs:
       build_jobs:
