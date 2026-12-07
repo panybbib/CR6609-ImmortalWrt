@@ -1,0 +1,257 @@
+--- a/root/usr/share/ucode/fw4.uc
++++ b/root/usr/share/ucode/fw4.uc
+@@ -542,6 +542,27 @@
+ 	return (rc == 0);
+-
+-
+-
+-return {
++
++
++function nft_try_fullcone() {
++	let nft_test =
++		'add table inet fw4-fullcone-test; ' +
++		'add chain inet fw4-fullcone-test dstnat { ' +
++			'type nat hook prerouting priority -100; policy accept; ' +
++			'fullcone; ' +
++		'}; ' +
++		'add chain inet fw4-fullcone-test srcnat { ' +
++			'type nat hook postrouting priority 100; policy accept; ' +
++			'fullcone; ' +
++		'}; ';
++
++	let cmd = sprintf("/usr/sbin/nft -c '%s' 2>/dev/null", replace(nft_test, "'", "'\\''"));
++	let ok = system(cmd) == 0;
++
++	if (!ok)
++		warn("nft_try_fullcone failed, expression is unavailable\n");
++
++	return ok;
++}
++
++
++return {
+ 	read_kernel_version: function() {
+@@ -2147,14 +2168,20 @@
+ 			disable_ipv6: [ "bool", null, UNSUPPORTED ],
+-			flow_offloading: [ "bool", "0" ],
+-			flow_offloading_hw: [ "bool", "0" ],
+-
+-			auto_includes: [ "bool", "1" ]
+-		});
+-
+-		if (defs.synflood_protect === null)
+-			defs.synflood_protect = defs.syn_flood;
+-
+-		delete defs.syn_flood;
+-
+-		this.state.defaults = defs;
++			flow_offloading: [ "bool", "0" ],
++			flow_offloading_hw: [ "bool", "0" ],
++			fullcone: [ "bool", "0" ],
++
++			auto_includes: [ "bool", "1" ]
++		});
++
++		if (defs.synflood_protect === null)
++			defs.synflood_protect = defs.syn_flood;
++
++		delete defs.syn_flood;
++
++		if (defs.fullcone && !nft_try_fullcone()) {
++			defs.fullcone = false;
++			this.warn("FullCone NAT expression unavailable, disabling FullCone support\n");
++		}
++
++		this.state.defaults = defs;
+ 	},
+@@ -2185,5 +2212,7 @@
+ 
+-			masq6: [ "bool" ],
+-
+-			extra: [ "string", null, UNSUPPORTED ],
++			masq6: [ "bool" ],
++			fullcone4: [ "bool", "0" ],
++			fullcone6: [ "bool", "0" ],
++
++			extra: [ "string", null, UNSUPPORTED ],
+ 			extra_src: [ "string", null, UNSUPPORTED ],
+@@ -2207,8 +2236,14 @@
+ 		}
+-		else if (!zone.enabled) {
+-			this.warn_section(data, "is disabled, ignoring section");
+-			return;
+-		}
+-
+-		if (filter(this.state.zones, z => z.name == zone.name)?.[0]) {
++		else if (!zone.enabled) {
++			this.warn_section(data, "is disabled, ignoring section");
++			return;
++		}
++
++		if (!this.state.defaults?.fullcone && (zone.fullcone4 || zone.fullcone6)) {
++			this.warn_section(data, "FullCone NAT is disabled globally or unavailable; ignoring zone FullCone options");
++			zone.fullcone4 = false;
++			zone.fullcone6 = false;
++		}
++
++		if (filter(this.state.zones, z => z.name == zone.name)?.[0]) {
+ 			this.warn_section(data, "has a duplicate name, ignoring section");
+@@ -2397,17 +2432,22 @@
+ 
+-		zone.dflags = {};
+-		zone.dflags[zone.output] = true;
+-		zone.dflags[zone.forward] = true;
+-
+-		zone.match_devices = map(filter(match_devices, d => !d.invert), d => d.device);
+-		zone.match_subnets = map(filter(related_subnets, s => !s.invert && s.bits != -1), this.cidr);
+-
+-		zone.related_subnets = related_subnets;
+-		zone.related_physdevs = related_physdevs;
+-		zone.related_l3devs = related_l3devs;
+-
+-		if (zone.masq || zone.masq6)
+-			zone.dflags.snat = true;
+-
+-		if ((zone.auto_helper && !(zone.masq || zone.masq6)) || length(zone.helper)) {
++		zone.dflags = {};
++		zone.dflags[zone.output] = true;
++		zone.dflags[zone.forward] = true;
++
++		zone.match_devices = map(filter(match_devices, d => !d.invert), d => d.device);
++		zone.match_subnets = map(filter(related_subnets, s => !s.invert && s.bits != -1), this.cidr);
++
++		zone.related_subnets = related_subnets;
++		zone.related_physdevs = related_physdevs;
++		zone.related_l3devs = related_l3devs;
++
++		if (zone.masq || zone.masq6)
++			zone.dflags.snat = true;
++
++		if (zone.fullcone4 || zone.fullcone6) {
++			zone.dflags.snat = true;
++			zone.dflags.dnat = true;
++		}
++
++		if ((zone.auto_helper && !(zone.masq || zone.masq6 || zone.fullcone4 || zone.fullcone6)) || length(zone.helper)) {
+ 			zone.dflags.helper = false;
+
+--- a/root/usr/share/firewall4/templates/ruleset.uc
++++ b/root/usr/share/firewall4/templates/ruleset.uc
+@@ -281,3 +281,3 @@
+ {%   for (let rule in zone.match_rules): %}
+-{%     if (!fw4.default_option("drop_invalid") && verdict == "accept" && (zone.masq || zone.masq6) && !zone.masq_allow_invalid): %}
++{%     if (!fw4.default_option("drop_invalid") && verdict == "accept" && (zone.masq || zone.masq6 || zone.fullcone4 || zone.fullcone6) && !zone.masq_allow_invalid): %}
+ 		{%+ include("zone-drop-invalid.uc", { fw4, zone, rule }) %}
+@@ -332,5 +332,12 @@
+ {%   fw4.includes('chain-prepend', `dstnat_${zone.name}`) %}
+-{%   for (let redirect in fw4.redirects(`dstnat_${zone.name}`)): %}
+-		{%+ include("redirect.uc", { fw4, zone, redirect }) %}
+-{%   endfor %}
++{%   for (let redirect in fw4.redirects(`dstnat_${zone.name}`)): %}
++		{%+ include("redirect.uc", { fw4, zone, redirect }) %}
++{%   endfor %}
++{# FullCone dstnat performs reverse mapping; outbound masq_src/masq_dest selectors must not be applied here. #}
++{%   if (zone.fullcone4): %}
++		{%+ include("zone-fullcone.uc", { fw4, zone, family: 4, direction: "dstnat", saddrs: null, daddrs: null }) %}
++{%   endif %}
++{%   if (zone.fullcone6): %}
++		{%+ include("zone-fullcone.uc", { fw4, zone, family: 6, direction: "dstnat", saddrs: null, daddrs: null }) %}
++{%   endif %}
+ {%   fw4.includes('chain-append', `dstnat_${zone.name}`) %}
+@@ -345,16 +352,30 @@
+ {%   endfor %}
+-{%   if (zone.masq): %}
+-{%    for (let saddrs in zone.masq4_src_subnets): %}
+-{%     for (let daddrs in zone.masq4_dest_subnets): %}
+-		{%+ include("zone-masq.uc", { fw4, zone, family: 4, saddrs, daddrs }) %}
+-{%     endfor %}
+-{%    endfor %}
+-{%   endif %}
+-{%   if (zone.masq6): %}
+-{%    for (let saddrs in zone.masq6_src_subnets): %}
+-{%     for (let daddrs in zone.masq6_dest_subnets): %}
+-		{%+ include("zone-masq.uc", { fw4, zone, family: 6, saddrs, daddrs }) %}
+-{%     endfor %}
+-{%    endfor %}
+-{%   endif %}
++{%   if (zone.masq && !zone.fullcone4): %}
++{%    for (let saddrs in zone.masq4_src_subnets): %}
++{%     for (let daddrs in zone.masq4_dest_subnets): %}
++		{%+ include("zone-masq.uc", { fw4, zone, family: 4, saddrs, daddrs }) %}
++{%     endfor %}
++{%    endfor %}
++{%   endif %}
++{%   if (zone.masq6 && !zone.fullcone6): %}
++{%    for (let saddrs in zone.masq6_src_subnets): %}
++{%     for (let daddrs in zone.masq6_dest_subnets): %}
++		{%+ include("zone-masq.uc", { fw4, zone, family: 6, saddrs, daddrs }) %}
++{%     endfor %}
++{%    endfor %}
++{%   endif %}
++{%   if (zone.fullcone4): %}
++{%    for (let saddrs in zone.masq4_src_subnets): %}
++{%     for (let daddrs in zone.masq4_dest_subnets): %}
++		{%+ include("zone-fullcone.uc", { fw4, zone, family: 4, direction: "srcnat", saddrs, daddrs }) %}
++{%     endfor %}
++{%    endfor %}
++{%   endif %}
++{%   if (zone.fullcone6): %}
++{%    for (let saddrs in zone.masq6_src_subnets): %}
++{%     for (let daddrs in zone.masq6_dest_subnets): %}
++		{%+ include("zone-fullcone.uc", { fw4, zone, family: 6, direction: "srcnat", saddrs, daddrs }) %}
++{%     endfor %}
++{%    endfor %}
++{%   endif %}
+ {%   fw4.includes('chain-append', `srcnat_${zone.name}`) %}
+
+--- a/root/usr/share/firewall4/templates/zone-masq.uc
++++ b/root/usr/share/firewall4/templates/zone-masq.uc
+@@ -1,13 +1,2 @@
+-meta nfproto {{ fw4.nfproto(family) }} {%+ if (saddrs && saddrs[0]): -%}
+-	{{ fw4.ipproto(family) }} saddr {{ fw4.set(map(saddrs[0], fw4.cidr)) }} {%+ endif -%}
+-{%+ if (saddrs && saddrs[1]): -%}
+-	{{ fw4.ipproto(family) }} saddr != {{ fw4.set(map(saddrs[1], fw4.cidr)) }} {%+ endif -%}
+-{%+ for (let a in (saddrs ? saddrs[2] : [])): -%}
+-	{{ fw4.ipproto(family) }} saddr & {{ a.mask }} {{ a.invert ? '!=' : '==' }} {{ a.addr }} {%+ endfor -%}
+-{%+ if (daddrs && daddrs[0]): -%}
+-	{{ fw4.ipproto(family) }} daddr {{ fw4.set(map(daddrs[0], fw4.cidr)) }} {%+ endif -%}
+-{%+ if (daddrs && daddrs[1]): -%}
+-	{{ fw4.ipproto(family) }} daddr != {{ fw4.set(map(daddrs[1], fw4.cidr)) }} {%+ endif -%}
+-{%+ for (let a in (daddrs ? daddrs[2] : [])): -%}
+-	{{ fw4.ipproto(family) }} daddr & {{ a.mask }} {{ a.invert ? '!=' : '==' }} {{ a.addr }} {%+ endfor -%}
+-masquerade comment "!fw4: Masquerade {{ fw4.nfproto(family, true) }} {{ zone.name }} traffic"
++meta nfproto {{ fw4.nfproto(family) }} {%+ include("zone-masq-match.uc", { fw4, family, saddrs, daddrs }) %}
++masquerade comment "!fw4: Masquerade {{ fw4.nfproto(family, true) }} {{ zone.name }} traffic"
+
+--- /dev/null
++++ b/root/usr/share/firewall4/templates/zone-masq-match.uc
+@@ -0,0 +1,12 @@
++{%+ if (saddrs && saddrs[0]): -%}
++	{{ fw4.ipproto(family) }} saddr {{ fw4.set(map(saddrs[0], fw4.cidr)) }} {%+ endif -%}
++{%+ if (saddrs && saddrs[1]): -%}
++	{{ fw4.ipproto(family) }} saddr != {{ fw4.set(map(saddrs[1], fw4.cidr)) }} {%+ endif -%}
++{%+ for (let a in (saddrs ? saddrs[2] : [])): -%}
++	{{ fw4.ipproto(family) }} saddr & {{ a.mask }} {{ a.invert ? '!=' : '==' }} {{ a.addr }} {%+ endfor -%}
++{%+ if (daddrs && daddrs[0]): -%}
++	{{ fw4.ipproto(family) }} daddr {{ fw4.set(map(daddrs[0], fw4.cidr)) }} {%+ endif -%}
++{%+ if (daddrs && daddrs[1]): -%}
++	{{ fw4.ipproto(family) }} daddr != {{ fw4.set(map(daddrs[1], fw4.cidr)) }} {%+ endif -%}
++{%+ for (let a in (daddrs ? daddrs[2] : [])): -%}
++	{{ fw4.ipproto(family) }} daddr & {{ a.mask }} {{ a.invert ? '!=' : '==' }} {{ a.addr }} {%+ endfor -%}
+
+--- /dev/null
++++ b/root/usr/share/firewall4/templates/zone-fullcone.uc
+@@ -0,0 +1,2 @@
++meta nfproto {{ fw4.nfproto(family) }} {%+ include("zone-masq-match.uc", { fw4, family, saddrs, daddrs }) %}
++fullcone comment "!fw4: Handle {{ zone.name }} {{ fw4.nfproto(family, true) }} fullcone NAT {{ direction }} traffic"
+
+--- a/root/etc/config/firewall
++++ b/root/etc/config/firewall
+@@ -1,3 +1,4 @@
+-config defaults
+-	option syn_flood	1
++config defaults
++	option fullcone		1
++	option syn_flood	1
+ 	option input		REJECT
