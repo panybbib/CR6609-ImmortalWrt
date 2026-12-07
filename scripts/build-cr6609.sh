@@ -61,8 +61,31 @@ cp "$REPO_ROOT/files/cr6609/etc/uci-defaults/99zz-cr6609-firstboot" \
   "$BUILD_ROOT/files/etc/uci-defaults/99zz-cr6609-firstboot"
 chmod 0755 "$BUILD_ROOT/files/etc/uci-defaults/99zz-cr6609-firstboot"
 
-echo "==> Update and install release-pinned feeds"
+echo "==> Update feeds and pin exact revisions from SOURCE.lock"
 "$BUILD_ROOT/scripts/feeds" update -a
+
+for feed in packages luci routing telephony; do
+  feed_spec="$(sed -n "s/^FEED_${feed}=//p" "$REPO_ROOT/SOURCE.lock")"
+  if [[ "$feed_spec" != *@* ]]; then
+    echo "SOURCE.lock has no pinned revision for feed: $feed" >&2
+    exit 1
+  fi
+  feed_url="${feed_spec%@*}"
+  feed_commit="${feed_spec##*@}"
+  feed_dir="$BUILD_ROOT/feeds/$feed"
+  test -d "$feed_dir/.git"
+  git -C "$feed_dir" remote set-url origin "$feed_url"
+  git -C "$feed_dir" fetch --no-tags origin "$feed_commit"
+  git -C "$feed_dir" checkout --detach "$feed_commit"
+  actual_feed_commit="$(git -C "$feed_dir" rev-parse HEAD)"
+  if [[ "$actual_feed_commit" != "$feed_commit" ]]; then
+    echo "Feed revision mismatch for $feed: expected $feed_commit, got $actual_feed_commit" >&2
+    exit 1
+  fi
+  echo "Pinned feed $feed: $actual_feed_commit"
+done
+
+echo "==> Install packages from pinned feeds"
 "$BUILD_ROOT/scripts/feeds" install -a
 
 echo "==> Resolve Kconfig dependencies"
