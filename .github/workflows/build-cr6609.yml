@@ -52,6 +52,7 @@ jobs:
           test -f config/cr6609-translations.txt
           test -f scripts/build-cr6609.sh
           test -f scripts/verify-cr6609-config.sh
+          bash -n scripts/build-cr6609.sh scripts/verify-cr6609-config.sh
           test -f files/cr6609/etc/uci-defaults/99zz-cr6609-firstboot
           test -s package/network/config/firewall4/Makefile
           test -s package/network/config/firewall4/patches/950-fullcone-masq-dest.patch
