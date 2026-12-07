@@ -1,0 +1,154 @@
+name: Build Xiaomi Mi Router CR6609 (ImmortalWrt 24.10.7)
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_jobs:
+        description: Parallel build jobs (GitHub-hosted runner has 2 vCPU)
+        required: true
+        type: choice
+        default: "2"
+        options:
+          - "1"
+          - "2"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cr6609-immortalwrt-24.10.7
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build CR6609 firmware
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      BUILD_ROOT: \${{ runner.temp }}/cr6609-immortalwrt-24.10.7
+      JOBS: \${{ inputs.build_jobs || '2' }}
+
+    steps:
+      - name: Checkout CR6609 build configuration
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate build parameters
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          case "$JOBS" in
+            1|2) ;;
+            *) echo "Unsupported build job count: $JOBS" >&2; exit 2 ;;
+          esac
+          test -f SOURCE.lock
+          test -f config/cr6609.config
+          test -f config/cr6609-packages.txt
+          test -f config/cr6609-translations.txt
+          test -f scripts/build-cr6609.sh
+          test -f scripts/verify-cr6609-config.sh
+          test -f files/cr6609/etc/uci-defaults/99zz-cr6609-firstboot
+          echo "Pinned source: $(grep '^UPSTREAM_COMMIT=' SOURCE.lock | cut -d= -f2)"
+          echo "Build jobs: $JOBS"
+
+      - name: Free runner disk space
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/dotnet
+          sudo docker image prune --all --force || true
+          df -h /
+
+      - name: Install OpenWrt build dependencies
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            build-essential clang flex bison g++ gawk gcc-multilib g++-multilib \
+            gettext git libncurses-dev libssl-dev python3-setuptools rsync \
+            unzip zlib1g-dev file wget curl libelf-dev ccache libxml-parser-perl \
+            python3-pyelftools python3-packaging python3-yaml python3-dev \
+            subversion time xsltproc swig
+          df -h /
+
+      - name: Build pinned ImmortalWrt 24.10.7 for CR6609
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          chmod +x scripts/build-cr6609.sh scripts/verify-cr6609-config.sh
+          ./scripts/build-cr6609.sh 2>&1 | tee "$RUNNER_TEMP/cr6609-build.log"
+
+      - name: Save effective configuration and image checksums
+        if: success()
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          OUT="$BUILD_ROOT/bin/targets/ramips/mt7621"
+          cp "$BUILD_ROOT/.config" "$OUT/cr6609-effective.config"
+          cp SOURCE.lock "$OUT/cr6609-source.lock"
+          "$BUILD_ROOT/scripts/diffconfig.sh" "$BUILD_ROOT/.config" > "$OUT/cr6609-effective.diffconfig"
+          {
+            echo "Source repository: https://github.com/immortalwrt/immortalwrt"
+            echo "Source tag: $(grep '^UPSTREAM_TAG=' SOURCE.lock | cut -d= -f2)"
+            echo "Source commit: $(grep '^UPSTREAM_COMMIT=' SOURCE.lock | cut -d= -f2)"
+            echo "Target: ramips/mt7621"
+            echo "Profile: xiaomi_mi-router-cr6609"
+            echo "Kernel patch version: 6.6"
+            echo "Build jobs: $JOBS"
+            echo "Workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > "$OUT/cr6609-build-metadata.txt"
+          find "$OUT" -maxdepth 1 -type f \
+            \( -iname '*cr6609*sysupgrade.bin' -o -iname '*cr6609*firmware.bin' \) \
+            -print0 | xargs -0 sha256sum > "$OUT/cr6609-image-sha256sums.txt"
+          test -s "$OUT/cr6609-image-sha256sums.txt"
+          cat "$OUT/cr6609-image-sha256sums.txt"
+
+      - name: Upload CR6609 firmware images
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ImmortalWrt-24.10.7-Xiaomi-CR6609-\${{ github.run_number }}
+          path: |
+            \${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/*cr6609*sysupgrade.bin
+            \${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/*cr6609*firmware.bin
+            \${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/sha256sums
+            \${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-effective.config
+            \${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-effective.diffconfig
+            \${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-source.lock
+            \${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-build-metadata.txt
+            \${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-image-sha256sums.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CR6609-build-log-\${{ github.run_number }}
+          path: \${{ runner.temp }}/cr6609-build.log
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Write build summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## CR6609 online build"
+            echo
+            echo "- Source: ImmortalWrt 24.10.7"
+            echo "- Target/Profile: ramips/mt7621 / xiaomi_mi-router-cr6609"
+            echo "- Kernel: 6.6"
+            echo "- Result: \${{ job.status }}"
+            echo
+            if [[ -d "$BUILD_ROOT/bin/targets/ramips/mt7621" ]]; then
+              echo '### Generated CR6609 images'
+              find "$BUILD_ROOT/bin/targets/ramips/mt7621" -maxdepth 1 -type f \
+                \( -iname '*cr6609*sysupgrade.bin' -o -iname '*cr6609*firmware.bin' \) \
+                -printf '%f (%s bytes)\n' || true
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
