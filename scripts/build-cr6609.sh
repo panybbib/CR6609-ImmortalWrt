@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+UPSTREAM_URL="https://github.com/immortalwrt/immortalwrt.git"
+REPO_ROOT="$(git -C "$(dirname "\${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
+UPSTREAM_TAG="$(sed -n 's/^UPSTREAM_TAG=//p' "$REPO_ROOT/SOURCE.lock")"
+SOURCE_COMMIT="$(sed -n 's/^UPSTREAM_COMMIT=//p' "$REPO_ROOT/SOURCE.lock")"
+UPSTREAM_REF="refs/tags/upstream-\${UPSTREAM_TAG}"
+if [[ -z "$UPSTREAM_TAG" || -z "$SOURCE_COMMIT" ]]; then
+  echo "SOURCE.lock is missing UPSTREAM_TAG or UPSTREAM_COMMIT" >&2
+  exit 2
+fi
+BUILD_ROOT="\${BUILD_ROOT:-\${RUNNER_TEMP:-/tmp}/cr6609-immortalwrt-24.10.7}"
+JOBS="\${JOBS:-$(nproc)}"
+
+if [[ "$BUILD_ROOT" == "$REPO_ROOT" || "$BUILD_ROOT" == "$REPO_ROOT/"* ]]; then
+  echo "BUILD_ROOT must be outside the configuration repository/worktree: $BUILD_ROOT" >&2
+  exit 2
+fi
+
+echo "==> Fetch and verify upstream \${UPSTREAM_TAG}"
+git -C "$REPO_ROOT" fetch --no-tags "$UPSTREAM_URL" \
+  "refs/tags/\${UPSTREAM_TAG}:\${UPSTREAM_REF}"
+
+ACTUAL_COMMIT="$(git -C "$REPO_ROOT" rev-parse "\${UPSTREAM_REF}^{commit}")"
+if [[ "$ACTUAL_COMMIT" != "$SOURCE_COMMIT" ]]; then
+  echo "Release commit mismatch: expected $SOURCE_COMMIT, got $ACTUAL_COMMIT" >&2
+  exit 1
+fi
+
+echo "==> Prepare isolated source worktree"
+if [[ -e "$BUILD_ROOT" ]]; then
+  if git -C "$REPO_ROOT" worktree list --porcelain | grep -Fqx "worktree $BUILD_ROOT"; then
+    git -C "$REPO_ROOT" worktree remove --force "$BUILD_ROOT"
+  else
+    rm -rf "$BUILD_ROOT"
+  fi
+fi
+mkdir -p "$(dirname "$BUILD_ROOT")"
+git -C "$REPO_ROOT" worktree add --detach "$BUILD_ROOT" "$SOURCE_COMMIT"
+
+echo "==> Install CR6609 configuration and first-boot defaults"
+cp "$REPO_ROOT/config/cr6609.config" "$BUILD_ROOT/.config"
+mkdir -p "$BUILD_ROOT/files/etc/uci-defaults"
+cp "$REPO_ROOT/files/cr6609/etc/uci-defaults/99zz-cr6609-firstboot" \
+  "$BUILD_ROOT/files/etc/uci-defaults/99zz-cr6609-firstboot"
+chmod 0755 "$BUILD_ROOT/files/etc/uci-defaults/99zz-cr6609-firstboot"
+
+echo "==> Update and install release-pinned feeds"
+"$BUILD_ROOT/scripts/feeds" update -a
+"$BUILD_ROOT/scripts/feeds" install -a
+
+echo "==> Resolve Kconfig dependencies"
+make -C "$BUILD_ROOT" defconfig
+"$REPO_ROOT/scripts/verify-cr6609-config.sh" "$BUILD_ROOT"
+
+echo "==> Download package sources"
+make -C "$BUILD_ROOT" -j"$JOBS" download
+
+echo "==> Compile CR6609 firmware"
+make -C "$BUILD_ROOT" -j"$JOBS" V=s
+
+echo "==> Build outputs"
+find "$BUILD_ROOT/bin/targets/ramips/mt7621" -maxdepth 1 -type f \
+  \( -name '*cr6609*' -o -name '*CR6609*' \) -print
+
+if ! find "$BUILD_ROOT/bin/targets/ramips/mt7621" -maxdepth 1 -type f \
+  \( -name '*cr6609*sysupgrade.bin' -o -name '*cr6609*firmware.bin' \
+     -o -name '*CR6609*sysupgrade.bin' -o -name '*CR6609*firmware.bin' \) \
+  | grep -q .; then
+  echo "ERROR: expected CR6609 firmware images were not found." >&2
+  exit 1
+fi
+
+echo "Build completed. Output directory: $BUILD_ROOT/bin/targets/ramips/mt7621"
