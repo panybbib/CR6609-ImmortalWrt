@@ -20,7 +20,7 @@
 +	return ok;
 +}
 +return {
-@@ -2147,14 +2168,20 @@
+@@ -2147,14 +2164,20 @@
  			disable_ipv6: [ "bool", null, UNSUPPORTED ],
 -			flow_offloading: [ "bool", "0" ],
 -			flow_offloading_hw: [ "bool", "0" ],
@@ -53,7 +53,7 @@
 +
 +		this.state.defaults = defs;
  	},
-@@ -2185,5 +2212,7 @@
+@@ -2185,5 +2208,7 @@
  
 -			masq6: [ "bool" ],
 -
@@ -64,7 +64,7 @@
 +
 +			extra: [ "string", null, UNSUPPORTED ],
  			extra_src: [ "string", null, UNSUPPORTED ],
-@@ -2207,8 +2236,14 @@
+@@ -2207,8 +2232,14 @@
  		}
 -		else if (!zone.enabled) {
 -			this.warn_section(data, "is disabled, ignoring section");
@@ -85,7 +85,7 @@
 +
 +		if (filter(this.state.zones, z => z.name == zone.name)?.[0]) {
  			this.warn_section(data, "has a duplicate name, ignoring section");
-@@ -2397,17 +2432,22 @@
+@@ -2397,17 +2428,22 @@
  
 -		zone.dflags = {};
 -		zone.dflags[zone.output] = true;
