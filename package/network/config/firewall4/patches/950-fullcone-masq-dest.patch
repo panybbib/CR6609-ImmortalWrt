@@ -1,13 +1,7 @@
 --- a/root/usr/share/ucode/fw4.uc
 +++ b/root/usr/share/ucode/fw4.uc
-@@ -542,6 +542,27 @@
- 	return (rc == 0);
--
--
--
+@@ -546,1 +546,18 @@
 -return {
-+
-+
 +function nft_try_fullcone() {
 +	let nft_test =
 +		'add table inet fw4-fullcone-test; ' +
@@ -19,19 +13,13 @@
 +			'type nat hook postrouting priority 100; policy accept; ' +
 +			'fullcone; ' +
 +		'}; ';
-+
 +	let cmd = sprintf("/usr/sbin/nft -c '%s' 2>/dev/null", replace(nft_test, "'", "'\\''"));
 +	let ok = system(cmd) == 0;
-+
 +	if (!ok)
 +		warn("nft_try_fullcone failed, expression is unavailable\n");
-+
 +	return ok;
 +}
-+
-+
 +return {
- 	read_kernel_version: function() {
 @@ -2147,14 +2168,20 @@
  			disable_ipv6: [ "bool", null, UNSUPPORTED ],
 -			flow_offloading: [ "bool", "0" ],
