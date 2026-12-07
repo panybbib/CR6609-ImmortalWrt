@@ -72,6 +72,10 @@ make -C "$BUILD_ROOT" defconfig
 echo "==> Download package sources"
 make -C "$BUILD_ROOT" -j"$JOBS" download
 
+echo "==> Prepare and compile patched firewall4 independently"
+make -C "$BUILD_ROOT" package/network/config/firewall4/prepare V=s
+make -C "$BUILD_ROOT" package/network/config/firewall4/compile V=s
+
 echo "==> Compile CR6609 firmware"
 make -C "$BUILD_ROOT" -j"$JOBS" V=s
 
