@@ -39,8 +39,23 @@ fi
 mkdir -p "$(dirname "$BUILD_ROOT")"
 git -C "$REPO_ROOT" worktree add --detach "$BUILD_ROOT" "$SOURCE_COMMIT"
 
-echo "==> Install CR6609 configuration and first-boot defaults"
+echo "==> Install CR6609 configuration, firewall4 overlay, and first-boot defaults"
 cp "$REPO_ROOT/config/cr6609.config" "$BUILD_ROOT/.config"
+
+# The build uses a detached upstream worktree, not this fork's working tree.
+# Explicitly overlay the firewall4 package Makefile and FullCone patch so the
+# firmware build actually compiles the code maintained on this branch.
+FW4_OVERLAY="$REPO_ROOT/package/network/config/firewall4"
+FW4_TARGET="$BUILD_ROOT/package/network/config/firewall4"
+test -s "$FW4_OVERLAY/Makefile"
+test -s "$FW4_OVERLAY/patches/950-fullcone-masq-dest.patch"
+grep -Fqx 'PKG_SOURCE_VERSION:=3722eadc088c3ab81389596ca9796112b436583a' "$FW4_OVERLAY/Makefile"
+mkdir -p "$FW4_TARGET/patches"
+cp "$FW4_OVERLAY/Makefile" "$FW4_TARGET/Makefile"
+cp "$FW4_OVERLAY/patches/950-fullcone-masq-dest.patch" "$FW4_TARGET/patches/950-fullcone-masq-dest.patch"
+echo "Firewall4 overlay installed:"
+grep -E '^(PKG_RELEASE|PKG_SOURCE_VERSION):=' "$FW4_TARGET/Makefile"
+
 mkdir -p "$BUILD_ROOT/files/etc/uci-defaults"
 cp "$REPO_ROOT/files/cr6609/etc/uci-defaults/99zz-cr6609-firstboot" \
   "$BUILD_ROOT/files/etc/uci-defaults/99zz-cr6609-firstboot"
