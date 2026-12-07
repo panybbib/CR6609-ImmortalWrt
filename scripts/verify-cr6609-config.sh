@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-BUILD_ROOT="\${1:-}"
+BUILD_ROOT="${1:-}"
 if [[ -z "$BUILD_ROOT" || ! -f "$BUILD_ROOT/.config" ]]; then
   echo "Usage: $0 <detached-immortalwrt-source-tree>" >&2
   exit 2
 fi
 
 CONFIG="$BUILD_ROOT/.config"
-REPO_ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MANIFEST="$REPO_ROOT/config/cr6609-packages.txt"
 TRANSLATIONS="$REPO_ROOT/config/cr6609-translations.txt"
 
@@ -28,7 +28,7 @@ require_config 'CONFIG_LUCI_LANG_zh_Hans=y'
 missing=0
 while IFS= read -r package || [[ -n "$package" ]]; do
   [[ -z "$package" || "$package" == \#* ]] && continue
-  if ! grep -Fqx "CONFIG_PACKAGE_\${package}=y" "$CONFIG"; then
+  if ! grep -Fqx "CONFIG_PACKAGE_${package}=y" "$CONFIG"; then
     echo "ERROR: package not selected after defconfig: $package" >&2
     missing=1
   fi
@@ -36,7 +36,7 @@ done < "$MANIFEST"
 
 while IFS= read -r package || [[ -n "$package" ]]; do
   [[ -z "$package" || "$package" == \#* ]] && continue
-  if ! grep -Fqx "CONFIG_PACKAGE_\${package}=y" "$CONFIG"; then
+  if ! grep -Fqx "CONFIG_PACKAGE_${package}=y" "$CONFIG"; then
     echo "ERROR: expected generated LuCI translation package missing: $package" >&2
     missing=1
   fi
