@@ -25,8 +25,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
-      BUILD_ROOT: \${{ runner.temp }}/cr6609-immortalwrt-24.10.7
-      JOBS: \${{ inputs.build_jobs || '2' }}
+      BUILD_ROOT: ${{ runner.temp }}/cr6609-immortalwrt-24.10.7
+      JOBS: ${{ inputs.build_jobs || '2' }}
 
     steps:
       - name: Checkout CR6609 build configuration
@@ -110,16 +110,16 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: ImmortalWrt-24.10.7-Xiaomi-CR6609-\${{ github.run_number }}
+          name: ImmortalWrt-24.10.7-Xiaomi-CR6609-${{ github.run_number }}
           path: |
-            \${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/*cr6609*sysupgrade.bin
-            \${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/*cr6609*firmware.bin
-            \${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/sha256sums
-            \${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-effective.config
-            \${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-effective.diffconfig
-            \${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-source.lock
-            \${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-build-metadata.txt
-            \${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-image-sha256sums.txt
+            ${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/*cr6609*sysupgrade.bin
+            ${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/*cr6609*firmware.bin
+            ${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/sha256sums
+            ${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-effective.config
+            ${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-effective.diffconfig
+            ${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-source.lock
+            ${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-build-metadata.txt
+            ${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-image-sha256sums.txt
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
@@ -128,8 +128,8 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: CR6609-build-log-\${{ github.run_number }}
-          path: \${{ runner.temp }}/cr6609-build.log
+          name: CR6609-build-log-${{ github.run_number }}
+          path: ${{ runner.temp }}/cr6609-build.log
           if-no-files-found: warn
           retention-days: 7
 
@@ -143,7 +143,7 @@ jobs:
             echo "- Source: ImmortalWrt 24.10.7"
             echo "- Target/Profile: ramips/mt7621 / xiaomi_mi-router-cr6609"
             echo "- Kernel: 6.6"
-            echo "- Result: \${{ job.status }}"
+            echo "- Result: ${{ job.status }}"
             echo
             if [[ -d "$BUILD_ROOT/bin/targets/ramips/mt7621" ]]; then
               echo '### Generated CR6609 images'
