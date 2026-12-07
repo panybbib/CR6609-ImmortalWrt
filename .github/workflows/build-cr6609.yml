@@ -50,6 +50,9 @@ jobs:
           test -f scripts/build-cr6609.sh
           test -f scripts/verify-cr6609-config.sh
           test -f files/cr6609/etc/uci-defaults/99zz-cr6609-firstboot
+          test -s package/network/config/firewall4/Makefile
+          test -s package/network/config/firewall4/patches/950-fullcone-masq-dest.patch
+          grep -Fqx 'PKG_SOURCE_VERSION:=3722eadc088c3ab81389596ca9796112b436583a' package/network/config/firewall4/Makefile
           echo "Pinned source: $(grep '^UPSTREAM_COMMIT=' SOURCE.lock | cut -d= -f2)"
           echo "Build jobs: $JOBS"
 
