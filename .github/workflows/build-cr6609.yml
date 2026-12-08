@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
-      BUILD_ROOT: ${{ github.workspace }}/../cr6609-immortalwrt-24.10.7
+      BUILD_ROOT: ${{ runner.temp }}/cr6609-immortalwrt-24.10.7
       JOBS: ${{ inputs.build_jobs || '2' }}
 
     steps:
@@ -54,6 +54,10 @@ jobs:
           test -f scripts/verify-cr6609-config.sh
           test -f scripts/diagnose-cr6609-config.py
           test -f scripts/tests/test_diagnose_cr6609_config.py
+          case "$BUILD_ROOT" in
+            "$RUNNER_TEMP"/cr6609-immortalwrt-24.10.7) ;;
+            *) echo "Unexpected BUILD_ROOT (must be under RUNNER_TEMP): $BUILD_ROOT" >&2; exit 2 ;;
+          esac
           python3 -m py_compile scripts/diagnose-cr6609-config.py scripts/tests/test_diagnose_cr6609_config.py
           python3 scripts/tests/test_diagnose_cr6609_config.py
           bash -n scripts/build-cr6609.sh scripts/verify-cr6609-config.sh
@@ -123,14 +127,14 @@ jobs:
         with:
           name: ImmortalWrt-24.10.7-Xiaomi-CR6609-${{ github.run_number }}
           path: |
-            ${{ github.workspace }}/../cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/*cr6609*sysupgrade.bin
-            ${{ github.workspace }}/../cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/*cr6609*firmware.bin
-            ${{ github.workspace }}/../cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/sha256sums
-            ${{ github.workspace }}/../cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-effective.config
-            ${{ github.workspace }}/../cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-effective.diffconfig
-            ${{ github.workspace }}/../cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-source.lock
-            ${{ github.workspace }}/../cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-build-metadata.txt
-            ${{ github.workspace }}/../cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-image-sha256sums.txt
+            ${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/*cr6609*sysupgrade.bin
+            ${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/*cr6609*firmware.bin
+            ${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/sha256sums
+            ${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-effective.config
+            ${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-effective.diffconfig
+            ${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-source.lock
+            ${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-build-metadata.txt
+            ${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-image-sha256sums.txt
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
