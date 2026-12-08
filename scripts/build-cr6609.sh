@@ -70,16 +70,16 @@ rm -f "$UPSTREAM_FULLCONE_PATCH"
 cp "$FW4_OVERLAY/patches/950-fullcone-masq-dest.patch" "$FW4_TARGET/patches/950-fullcone-masq-dest.patch"
 
 mapfile -t FULLCONE_PATCHES < <(
-  find "$FW4_TARGET/patches" -maxdepth 1 -type f -name '*fullcone*.patch' -printf '%f\\n' | sort
+  find "$FW4_TARGET/patches" -maxdepth 1 -type f -name '*fullcone*.patch' -printf '%f\n' | sort
 )
 if [[ "${#FULLCONE_PATCHES[@]}" -ne 1 || "${FULLCONE_PATCHES[0]}" != "950-fullcone-masq-dest.patch" ]]; then
-  printf 'ERROR: unexpected firewall4 FullCone patch stack: %s\\n' "${FULLCONE_PATCHES[*]:-<none>}" >&2
+  printf 'ERROR: unexpected firewall4 FullCone patch stack: %s\n' "${FULLCONE_PATCHES[*]:-<none>}" >&2
   exit 1
 fi
 
 echo "Firewall4 overlay installed (local 950 replaces upstream 001):"
 grep -E '^(PKG_RELEASE|PKG_SOURCE_VERSION):=' "$FW4_TARGET/Makefile"
-printf 'Active FullCone patch: %s\\n' "${FULLCONE_PATCHES[0]}"
+printf 'Active FullCone patch: %s\n' "${FULLCONE_PATCHES[0]}"
 
 mkdir -p "$BUILD_ROOT/files/etc/uci-defaults"
 cp "$REPO_ROOT/files/cr6609/etc/uci-defaults/99zz-cr6609-firstboot" \
