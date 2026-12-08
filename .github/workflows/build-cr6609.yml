@@ -135,17 +135,35 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      - name: Stage configuration diagnostics on failure
+        if: failure()
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          source_dir="$BUILD_ROOT"
+          dest_dir="$GITHUB_WORKSPACE/cr6609-config-diagnostics"
+          mkdir -p "$dest_dir"
+          copy_if_present() {
+            local source="$1"
+            local destination="$2"
+            if [[ -f "$source" ]]; then
+              cp "$source" "$dest_dir/$destination"
+            else
+              echo "Diagnostic file not present: $source"
+            fi
+          }
+          copy_if_present "$source_dir/.config.before-defconfig" "config.before-defconfig"
+          copy_if_present "$source_dir/.config.after-defconfig" "config.after-defconfig"
+          copy_if_present "$source_dir/cr6609-config-diagnostics.txt" "cr6609-config-diagnostics.txt"
+          copy_if_present "$source_dir/tmp/.packageinfo" "packageinfo.txt"
+          copy_if_present "$source_dir/tmp/.config-package.in" "config-package.in.txt"
+
       - name: Upload configuration diagnostics on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: CR6609-config-diagnostics-${{ github.run_number }}
-          path: |
-            ${{ github.workspace }}/../cr6609-immortalwrt-24.10.7/.config.before-defconfig
-            ${{ github.workspace }}/../cr6609-immortalwrt-24.10.7/.config.after-defconfig
-            ${{ github.workspace }}/../cr6609-immortalwrt-24.10.7/cr6609-config-diagnostics.txt
-            ${{ github.workspace }}/../cr6609-immortalwrt-24.10.7/tmp/.packageinfo
-            ${{ github.workspace }}/../cr6609-immortalwrt-24.10.7/tmp/.config-package.in
+          path: ${{ github.workspace }}/cr6609-config-diagnostics/
           if-no-files-found: warn
           retention-days: 7
 
