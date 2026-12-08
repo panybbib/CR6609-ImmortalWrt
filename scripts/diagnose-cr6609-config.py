@@ -126,14 +126,14 @@ def feed_install(build: Path) -> int:
     selected = selected_packages(build / ".config")
     invalid_symbols = selected_symbols_without_kconfig(selected, kconfig)
     if invalid_symbols:
-        print("\\n========== INVALID PACKAGE SYMBOLS IN REQUESTED CONFIG ==========")
+        print("\n========== INVALID PACKAGE SYMBOLS IN REQUESTED CONFIG ==========")
         for symbol in invalid_symbols:
             package = symbol.removeprefix("CONFIG_PACKAGE_")
             print(f"  ERROR: {symbol} is selected but has no Kconfig definition")
             report_package_block(package, stanzas.get(package))
             errors += 1
     else:
-        print(f"\\nAll {len(selected)} selected CONFIG_PACKAGE_* symbols have Kconfig definitions.")
+        print(f"\nAll {len(selected)} selected CONFIG_PACKAGE_* symbols have Kconfig definitions.")
 
     for package, feed in KEY_PACKAGES.items():
         link = build / "package/feeds" / feed / package
