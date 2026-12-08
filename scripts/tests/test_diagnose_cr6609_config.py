@@ -31,6 +31,9 @@ menu "Utilities"
 \tconfig PACKAGE_bash
 \t\ttristate "GNU Bourne Again Shell"
 \t\tselect PACKAGE_libncurses
+
+\tconfig PACKAGE_nftables-json
+\t\ttristate "nftables userspace utility with JSON support"
 endmenu
 """
 
@@ -50,7 +53,18 @@ def main() -> None:
         "A child config block must terminate its parent menuconfig block"
     )
 
-    print("Kconfig parser regression tests passed (config + menuconfig).")
+    invalid = MODULE.selected_symbols_without_kconfig(
+        {
+            "CONFIG_PACKAGE_nftables": "y",
+            "CONFIG_PACKAGE_nftables-json": "y",
+        },
+        blocks,
+    )
+    assert invalid == ["CONFIG_PACKAGE_nftables"], (
+        f"Virtual aliases without Kconfig symbols must be reported: {invalid}"
+    )
+
+    print("Kconfig parser regression tests passed (config/menuconfig and invalid aliases).")
 
 
 if __name__ == "__main__":
