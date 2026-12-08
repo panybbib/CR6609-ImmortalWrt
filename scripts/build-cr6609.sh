@@ -96,10 +96,17 @@ echo "==> Generate package metadata after feed installation"
 make -C "$BUILD_ROOT" -s prepare-tmpinfo
 
 echo "==> Restore the requested CR6609 configuration fragment"
-# Feed installation may invoke OpenWrt's configuration machinery while it
-# refreshes package metadata. Re-apply the user-maintained fragment only after
-# all feed symlinks and package metadata are ready, immediately before the
-# pre-defconfig snapshot.
+# scripts/feeds install -a calls prepare-tmpinfo while refreshing its
+# installed-package index. Detect and record any rewrite before restoring the
+# user-maintained fragment, so the pre-defconfig snapshot is deterministic.
+if ! cmp -s "$REPO_ROOT/config/cr6609.config" "$BUILD_ROOT/.config"; then
+  echo "WARNING: .config changed during feed setup/metadata generation; restoring the requested fragment."
+  echo "Pre-restore .config SHA-256:"
+  sha256sum "$BUILD_ROOT/.config"
+  diff -u "$REPO_ROOT/config/cr6609.config" "$BUILD_ROOT/.config" | sed -n '1,100p' || true
+else
+  echo "Configuration fragment remained unchanged during feed setup."
+fi
 cp "$REPO_ROOT/config/cr6609.config" "$BUILD_ROOT/.config"
 if ! cmp -s "$REPO_ROOT/config/cr6609.config" "$BUILD_ROOT/.config"; then
   echo "ERROR: requested CR6609 configuration was not restored exactly." >&2
