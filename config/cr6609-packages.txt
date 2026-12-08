@@ -1,5 +1,6 @@
 # Explicit package selections for CR6609.
 # LuCI translations are selected by CONFIG_LUCI_LANG_zh_Hans in cr6609.config.
+# nftables is a virtual PROVIDES alias; nftables-json is the selectable JSON-enabled variant.
 # pppoe-discovery is not a standalone package in the pinned 24.10.7 feeds; see docs/CR6609.md.
 base-files
 block-mount
@@ -27,7 +28,7 @@ luci-lib-ipkg
 luci-light
 mtd
 netifd
-nftables
+nftables-json
 odhcp6c
 odhcpd-ipv6only
 opkg
