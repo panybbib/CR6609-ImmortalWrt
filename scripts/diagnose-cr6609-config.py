@@ -37,7 +37,7 @@ def kconfig_blocks(text: str) -> dict[str, list[str]]:
     lines = text.splitlines()
     result: dict[str, list[str]] = {}
     for index, line in enumerate(lines):
-        match = re.fullmatch(r"config PACKAGE_(\S+)", line.strip())
+        match = re.fullmatch(r"(?:menu)?config PACKAGE_(\S+)", line.strip())
         if not match:
             continue
         name = match.group(1)
@@ -45,7 +45,7 @@ def kconfig_blocks(text: str) -> dict[str, list[str]]:
         cursor = index + 1
         while cursor < len(lines):
             current = lines[cursor]
-            if re.fullmatch(r"\s*config\s+\S+", current) or (current and not current[0].isspace()):
+            if re.fullmatch(r"\s*(?:menu)?config\s+\S+", current) or (current and not current[0].isspace()):
                 break
             block.append(current)
             cursor += 1
@@ -67,7 +67,7 @@ def report_package_block(name: str, block: str | None) -> None:
     if not block:
         print("    MISSING from tmp/.packageinfo")
         return
-    wanted = ("Package:", "Source:", "Source-Makefile:", "Depends:", "Build-Depends:", "Section:", "Category:")
+    wanted = ("Package:", "Source:", "Depends:", "Build-Depends:", "Section:", "Category:")
     found = [line for line in block.splitlines() if line.startswith(wanted)]
     for line in found:
         print(f"    {line}")
