@@ -159,6 +159,20 @@ make -C "$BUILD_ROOT" -j"$JOBS" download
 echo "==> Build and install the target toolchain"
 make -C "$BUILD_ROOT" -j"$JOBS" toolchain/install
 
+# A direct package compile can reach selected kernel-module dependencies
+# without first traversing target/linux's configure step. Those modules require
+# the generated Linux .config, which toolchain/install does not create.
+echo "==> Configure and compile the target Linux kernel"
+make -C "$BUILD_ROOT" -j"$JOBS" target/linux/compile
+
+KERNEL_CONFIG="$(find "$BUILD_ROOT/build_dir" -type f \
+  -path '*/linux-ramips_mt7621/linux-*/.config' -print -quit)"
+if [[ -z "$KERNEL_CONFIG" || ! -s "$KERNEL_CONFIG" ]]; then
+  echo "ERROR: target/linux/compile did not produce the ramips/mt7621 kernel .config." >&2
+  exit 1
+fi
+echo "Verified kernel configuration: $KERNEL_CONFIG"
+
 echo "==> Prepare and compile patched firewall4 independently"
 make -C "$BUILD_ROOT" package/network/config/firewall4/prepare V=s
 make -C "$BUILD_ROOT" package/network/config/firewall4/compile V=s
