@@ -26,7 +26,7 @@ def read_text(path: Path) -> str:
 
 def package_stanzas(text: str) -> dict[str, str]:
     result: dict[str, str] = {}
-    matches = list(re.finditer(r"(?m)^Package:\\s*(\\S+)\\s*$", text))
+    matches = list(re.finditer(r"(?m)^Package:\s*(\S+)\s*$", text))
     for index, match in enumerate(matches):
         end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
         result[match.group(1)] = text[match.start():end].strip()
