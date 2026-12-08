@@ -54,11 +54,26 @@ echo "==> Update and install release-pinned feeds"
 "$BUILD_ROOT/scripts/feeds" update -a
 "$BUILD_ROOT/scripts/feeds" install -a
 
-echo "==> Save pre-defconfig configuration"
+echo "==> Generate package metadata after feed installation"
+make -C "$BUILD_ROOT" -s prepare-tmpinfo
+
+echo "==> Restore the requested CR6609 configuration fragment"
+# Feed installation may invoke OpenWrt's configuration machinery while it
+# refreshes package metadata. Re-apply the user-maintained fragment only after
+# all feed symlinks and package metadata are ready, immediately before the
+# pre-defconfig snapshot.
+cp "$REPO_ROOT/config/cr6609.config" "$BUILD_ROOT/.config"
+if ! cmp -s "$REPO_ROOT/config/cr6609.config" "$BUILD_ROOT/.config"; then
+  echo "ERROR: requested CR6609 configuration was not restored exactly." >&2
+  exit 1
+fi
+echo "Requested configuration SHA-256:"
+sha256sum "$REPO_ROOT/config/cr6609.config"
+echo "Active pre-defconfig configuration SHA-256:"
+sha256sum "$BUILD_ROOT/.config"
 cp "$BUILD_ROOT/.config" "$BUILD_ROOT/.config.before-defconfig"
 
-echo "==> Generate package metadata and verify critical feed links/Kconfig symbols"
-make -C "$BUILD_ROOT" -s prepare-tmpinfo
+echo "==> Verify critical feed links/Kconfig symbols"
 python3 "$REPO_ROOT/scripts/diagnose-cr6609-config.py" feed-install "$BUILD_ROOT" \
   | tee -a "$BUILD_ROOT/cr6609-config-diagnostics.txt"
 
