@@ -50,7 +50,9 @@ jobs:
           test -f scripts/build-cr6609.sh
           test -f scripts/verify-cr6609-config.sh
           test -f scripts/diagnose-cr6609-config.py
-          python3 -m py_compile scripts/diagnose-cr6609-config.py
+          test -f scripts/tests/test_diagnose_cr6609_config.py
+          python3 -m py_compile scripts/diagnose-cr6609-config.py scripts/tests/test_diagnose_cr6609_config.py
+          python3 scripts/tests/test_diagnose_cr6609_config.py
           test -f files/cr6609/etc/uci-defaults/99zz-cr6609-firstboot
           echo "Pinned source: $(grep '^UPSTREAM_COMMIT=' SOURCE.lock | cut -d= -f2)"
           echo "Build jobs: $JOBS"
