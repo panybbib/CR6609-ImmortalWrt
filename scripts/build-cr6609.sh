@@ -92,8 +92,17 @@ done
 echo "==> Install packages from pinned feeds"
 "$BUILD_ROOT/scripts/feeds" install -a
 
+echo "==> Generate package metadata and verify critical feed links/Kconfig symbols"
+make -C "$BUILD_ROOT" -s prepare-tmpinfo
+python3 "$REPO_ROOT/scripts/diagnose-cr6609-config.py" feed-install "$BUILD_ROOT" \
+  | tee -a "$BUILD_ROOT/cr6609-config-diagnostics.txt"
+
 echo "==> Resolve Kconfig dependencies"
+cp "$BUILD_ROOT/.config" "$BUILD_ROOT/.config.before-defconfig"
 make -C "$BUILD_ROOT" defconfig
+cp "$BUILD_ROOT/.config" "$BUILD_ROOT/.config.after-defconfig"
+python3 "$REPO_ROOT/scripts/diagnose-cr6609-config.py" post-defconfig "$BUILD_ROOT" \
+  | tee -a "$BUILD_ROOT/cr6609-config-diagnostics.txt"
 "$REPO_ROOT/scripts/verify-cr6609-config.sh" "$BUILD_ROOT"
 
 echo "==> Download package sources"
