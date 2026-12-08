@@ -56,9 +56,30 @@ test -s "$FW4_OVERLAY/patches/950-fullcone-masq-dest.patch"
 grep -Fqx 'PKG_SOURCE_VERSION:=3722eadc088c3ab81389596ca9796112b436583a' "$FW4_OVERLAY/Makefile"
 mkdir -p "$FW4_TARGET/patches"
 cp "$FW4_OVERLAY/Makefile" "$FW4_TARGET/Makefile"
+
+# ImmortalWrt 24.10.7 ships a generic FullCone patch named 001. The local
+# 950 patch is a replacement: it adds per-zone switches and carries the
+# masq_src/masq_dest selectors into FullCone SNAT. Applying both patches
+# edits the same firewall4 files and causes predictable hunk conflicts.
+UPSTREAM_FULLCONE_PATCH="$FW4_TARGET/patches/001-firewall4-add-support-for-fullcone-nat.patch"
+if [[ ! -s "$UPSTREAM_FULLCONE_PATCH" ]]; then
+  echo "ERROR: expected pinned upstream FullCone patch is missing: $UPSTREAM_FULLCONE_PATCH" >&2
+  exit 1
+fi
+rm -f "$UPSTREAM_FULLCONE_PATCH"
 cp "$FW4_OVERLAY/patches/950-fullcone-masq-dest.patch" "$FW4_TARGET/patches/950-fullcone-masq-dest.patch"
-echo "Firewall4 overlay installed:"
+
+mapfile -t FULLCONE_PATCHES < <(
+  find "$FW4_TARGET/patches" -maxdepth 1 -type f -name '*fullcone*.patch' -printf '%f\\n' | sort
+)
+if [[ "${#FULLCONE_PATCHES[@]}" -ne 1 || "${FULLCONE_PATCHES[0]}" != "950-fullcone-masq-dest.patch" ]]; then
+  printf 'ERROR: unexpected firewall4 FullCone patch stack: %s\\n' "${FULLCONE_PATCHES[*]:-<none>}" >&2
+  exit 1
+fi
+
+echo "Firewall4 overlay installed (local 950 replaces upstream 001):"
 grep -E '^(PKG_RELEASE|PKG_SOURCE_VERSION):=' "$FW4_TARGET/Makefile"
+printf 'Active FullCone patch: %s\\n' "${FULLCONE_PATCHES[0]}"
 
 mkdir -p "$BUILD_ROOT/files/etc/uci-defaults"
 cp "$REPO_ROOT/files/cr6609/etc/uci-defaults/99zz-cr6609-firstboot" \
