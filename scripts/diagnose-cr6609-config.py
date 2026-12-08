@@ -152,6 +152,12 @@ def feed_install(build: Path) -> int:
             print(f"  ERROR: Kconfig symbol missing: CONFIG_PACKAGE_{package}")
             errors += 1
 
+    print("\n========== KEY PACKAGE KCONFIG DEPENDENCY CHAINS (PRE-DEFCONFIG) ==========")
+    for package in KEY_PACKAGES:
+        print(f"\n--- {package} ---")
+        report_package_block(package, stanzas.get(package))
+        report_kconfig_chain(package, kconfig)
+
     print(f"\nFeed-install diagnostics: {'FAILED' if errors else 'PASSED'} ({errors} issue(s))")
     return 1 if errors else 0
 
