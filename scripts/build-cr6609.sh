@@ -153,6 +153,12 @@ python3 "$REPO_ROOT/scripts/diagnose-cr6609-config.py" post-defconfig "$BUILD_RO
 echo "==> Download package sources"
 make -C "$BUILD_ROOT" -j"$JOBS" download
 
+# The isolated package compile depends on the target toolchain being installed.
+# A download-only pass does not build staging_dir/toolchain-*; without this
+# step package/libs/toolchain fails while staging libc (ld-musl-*.so*).
+echo "==> Build and install the target toolchain"
+make -C "$BUILD_ROOT" -j"$JOBS" toolchain/install
+
 echo "==> Prepare and compile patched firewall4 independently"
 make -C "$BUILD_ROOT" package/network/config/firewall4/prepare V=s
 make -C "$BUILD_ROOT" package/network/config/firewall4/compile V=s
