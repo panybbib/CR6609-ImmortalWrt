@@ -28,7 +28,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
-      BUILD_ROOT: ${{ runner.temp }}/cr6609-immortalwrt-24.10.7
       JOBS: ${{ inputs.build_jobs || '2' }}
 
     steps:
@@ -37,6 +36,20 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Set external build directory
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test -n "$RUNNER_TEMP"
+          BUILD_ROOT="$RUNNER_TEMP/cr6609-immortalwrt-24.10.7"
+          case "$BUILD_ROOT" in
+            "$GITHUB_WORKSPACE"|"$GITHUB_WORKSPACE"/*)
+              echo "BUILD_ROOT must remain outside GITHUB_WORKSPACE: $BUILD_ROOT" >&2
+              exit 2
+              ;;
+          esac
+          printf 'BUILD_ROOT=%s\n' "$BUILD_ROOT" >> "$GITHUB_ENV"
 
       - name: Validate build parameters
         shell: bash
@@ -127,14 +140,14 @@ jobs:
         with:
           name: ImmortalWrt-24.10.7-Xiaomi-CR6609-${{ github.run_number }}
           path: |
-            ${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/*cr6609*sysupgrade.bin
-            ${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/*cr6609*firmware.bin
-            ${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/sha256sums
-            ${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-effective.config
-            ${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-effective.diffconfig
-            ${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-source.lock
-            ${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-build-metadata.txt
-            ${{ runner.temp }}/cr6609-immortalwrt-24.10.7/bin/targets/ramips/mt7621/cr6609-image-sha256sums.txt
+            ${{ env.BUILD_ROOT }}/bin/targets/ramips/mt7621/*cr6609*sysupgrade.bin
+            ${{ env.BUILD_ROOT }}/bin/targets/ramips/mt7621/*cr6609*firmware.bin
+            ${{ env.BUILD_ROOT }}/bin/targets/ramips/mt7621/sha256sums
+            ${{ env.BUILD_ROOT }}/bin/targets/ramips/mt7621/cr6609-effective.config
+            ${{ env.BUILD_ROOT }}/bin/targets/ramips/mt7621/cr6609-effective.diffconfig
+            ${{ env.BUILD_ROOT }}/bin/targets/ramips/mt7621/cr6609-source.lock
+            ${{ env.BUILD_ROOT }}/bin/targets/ramips/mt7621/cr6609-build-metadata.txt
+            ${{ env.BUILD_ROOT }}/bin/targets/ramips/mt7621/cr6609-image-sha256sums.txt
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
