@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -25,10 +26,10 @@ def read_text(path: Path) -> str:
 
 def package_stanzas(text: str) -> dict[str, str]:
     result: dict[str, str] = {}
-    for block in re.split(r"\n\s*\n", text):
-        match = re.search(r"(?m)^Package:\s*(\S+)\s*$", block)
-        if match:
-            result[match.group(1)] = block
+    matches = list(re.finditer(r"(?m)^Package:\\s*(\\S+)\\s*$", text))
+    for index, match in enumerate(matches):
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        result[match.group(1)] = text[match.start():end].strip()
     return result
 
 
@@ -66,7 +67,7 @@ def report_package_block(name: str, block: str | None) -> None:
     if not block:
         print("    MISSING from tmp/.packageinfo")
         return
-    wanted = ("Package:", "Source:", "Depends:", "Build-Depends:", "Section:", "Category:")
+    wanted = ("Package:", "Source:", "Source-Makefile:", "Depends:", "Build-Depends:", "Section:", "Category:")
     found = [line for line in block.splitlines() if line.startswith(wanted)]
     for line in found:
         print(f"    {line}")
@@ -127,10 +128,10 @@ def feed_install(build: Path) -> int:
                 print(f"  ERROR: feed symlink missing: {link}")
             errors += 1
         else:
-            raw_target = __import__("os").readlink(link)
+            raw_target = os.readlink(link)
             try:
                 target = link.resolve(strict=True)
-            except OSError as exc:
+            except (OSError, RuntimeError) as exc:
                 print(f"  ERROR: broken symlink {link} -> {raw_target}: {exc}")
                 errors += 1
             else:
