@@ -44,7 +44,7 @@ def kconfig_blocks(text: str) -> dict[str, list[str]]:
         cursor = index + 1
         while cursor < len(lines):
             current = lines[cursor]
-            if current and not current[0].isspace():
+            if re.fullmatch(r"\s*config\s+\S+", current) or (current and not current[0].isspace()):
                 break
             block.append(current)
             cursor += 1
