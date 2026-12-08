@@ -52,6 +52,8 @@ jobs:
           test -f config/cr6609-translations.txt
           test -f scripts/build-cr6609.sh
           test -f scripts/verify-cr6609-config.sh
+          test -f scripts/diagnose-cr6609-config.py
+          python3 -m py_compile scripts/diagnose-cr6609-config.py
           bash -n scripts/build-cr6609.sh scripts/verify-cr6609-config.sh
           test -f files/cr6609/etc/uci-defaults/99zz-cr6609-firstboot
           test -s package/network/config/firewall4/Makefile
@@ -137,6 +139,20 @@ jobs:
         with:
           name: CR6609-build-log-${{ github.run_number }}
           path: ${{ runner.temp }}/cr6609-build.log
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload configuration diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CR6609-config-diagnostics-${{ github.run_number }}
+          path: |
+            ${{ github.workspace }}/../cr6609-immortalwrt-24.10.7/.config.before-defconfig
+            ${{ github.workspace }}/../cr6609-immortalwrt-24.10.7/.config.after-defconfig
+            ${{ github.workspace }}/../cr6609-immortalwrt-24.10.7/cr6609-config-diagnostics.txt
+            ${{ github.workspace }}/../cr6609-immortalwrt-24.10.7/tmp/.packageinfo
+            ${{ github.workspace }}/../cr6609-immortalwrt-24.10.7/tmp/.config-package.in
           if-no-files-found: warn
           retention-days: 7
 
