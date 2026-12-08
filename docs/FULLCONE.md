@@ -11,6 +11,20 @@ The patch is deliberately limited to firewall4 user space. It uses the
 existing \`kmod-nft-fullcone\` expression package; it does not replace or
 modify the kernel module.
 
+### Patch ordering: replacement, not stacking
+
+The pinned ImmortalWrt 24.10.7 source also contains the generic upstream
+patch `001-firewall4-add-support-for-fullcone-nat.patch`. This repository's
+`950-fullcone-masq-dest.patch` is a **replacement** for that generic patch,
+not a patch to apply after it. Both modify the same firewall4 files, so
+applying both causes hunk failures in `root/etc/config/firewall` and
+`root/usr/share/ucode/fw4.uc`.
+
+`scripts/build-cr6609.sh` removes the upstream `001` patch from the isolated
+build tree, installs `950`, and checks that `950` is the only FullCone patch
+left in the package patch directory before the firewall4 prepare/compile
+steps. Keep this replacement rule when building manually as well.
+
 ## What is fixed
 
 Ordinary firewall4 masquerading builds rules from the zone's normalized
