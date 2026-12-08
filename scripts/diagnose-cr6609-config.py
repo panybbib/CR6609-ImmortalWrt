@@ -62,6 +62,13 @@ def selected_packages(path: Path) -> dict[str, str]:
     return selected
 
 
+def selected_symbols_without_kconfig(
+    selected: dict[str, str], blocks: dict[str, list[str]]
+) -> list[str]:
+    known_symbols = {f"CONFIG_PACKAGE_{name}" for name in blocks}
+    return sorted(set(selected) - known_symbols)
+
+
 def report_package_block(name: str, block: str | None) -> None:
     print(f"  package-metadata: {name}")
     if not block:
@@ -115,6 +122,18 @@ def feed_install(build: Path) -> int:
 
     print(f"package metadata: {package_info} ({'present' if package_info.is_file() else 'MISSING'})")
     print(f"package Kconfig:  {kconfig_file} ({'present' if kconfig_file.is_file() else 'MISSING'})")
+
+    selected = selected_packages(build / ".config")
+    invalid_symbols = selected_symbols_without_kconfig(selected, kconfig)
+    if invalid_symbols:
+        print("\n========== INVALID PACKAGE SYMBOLS IN REQUESTED CONFIG ==========")
+        for symbol in invalid_symbols:
+            package = symbol.removeprefix("CONFIG_PACKAGE_")
+            print(f"  ERROR: {symbol} is selected but has no Kconfig definition")
+            report_package_block(package, stanzas.get(package))
+            errors += 1
+    else:
+        print(f"\nAll {len(selected)} selected CONFIG_PACKAGE_* symbols have Kconfig definitions.")
 
     for package, feed in KEY_PACKAGES.items():
         link = build / "package/feeds" / feed / package
